@@ -489,4 +489,11 @@ def parse_args():
         dest="output_Ham_R",
         help="Write out the seedname_hr.dat for future use in Wannier Berri",
     )
+    parser.add_argument(
+        "--xc",
+        type=bool,
+        default=False,
+        dest="XC_ERASE",
+        help="XC",
+    )
     return parser.parse_args()
