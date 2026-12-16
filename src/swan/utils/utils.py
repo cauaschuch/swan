@@ -491,9 +491,12 @@ def parse_args():
     )
     parser.add_argument(
         "--xc",
-        type=bool,
-        default=False,
-        dest="XC_ERASE",
-        help="XC",
+        type=str.upper,
+        choices=("PBE", "TB09"),
+        default=None,
+        dest="xc",
+        help="Exchange-correlation potential for GPAW SCF (default: PBE). "
+             "TB09 is the Tran-Blaha modified Becke-Johnson potential and "
+             "requires GPAW compiled with Libxc.",
     )
     return parser.parse_args()
