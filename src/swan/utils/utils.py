@@ -499,4 +499,17 @@ def parse_args():
              "TB09 is the Tran-Blaha modified Becke-Johnson potential and "
              "requires GPAW compiled with Libxc.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--mbj-c",
+        type=float,
+        default=None,
+        dest="mbj_c",
+        help="Fix the TB09 mBJ c parameter (default: calculate self-consistently). "
+             "Only valid with --xc TB09.",
+    )
+    args = parser.parse_args()
+    if args.mbj_c is not None and args.xc != "TB09":
+        parser.error("--mbj-c requires --xc TB09")
+    if args.mbj_c is not None and args.mbj_c <= 0:
+        parser.error("--mbj-c must be positive")
+    return args
