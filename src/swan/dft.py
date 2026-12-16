@@ -27,7 +27,7 @@ def compute_nscf_kmesh(atoms, NKFFT_=1, NK_=12, kill_axis=None):  # correct??
     return tuple(ret)
 
 
-def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_conv=1e-7):
+def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_conv=1e-7, xc="PBE"):
     """
     Perform self-consistent field calculation for the given atoms.
 
@@ -47,7 +47,7 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
     grid = [kx, ky, kz]
     calc = GPAW(
         mode=PW(ecut),
-        xc="PBE",
+        xc=xc,
         kpts={"size": grid, "gamma": True},
         convergence={"density": density_conv},
         mixer=MixerSum(0.25, 8, 100),
@@ -58,7 +58,7 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
     if corrected_grid is not None:
         calc = GPAW(
             mode=PW(ecut),
-            xc="PBE",
+            xc=xc,
             kpts={"size": grid, "gamma": True},
             gpts=corrected_grid,
             convergence={"density": density_conv},
@@ -131,6 +131,7 @@ def full_dft_run(
     nkfft=1,
     ecut=500.0,
     density_conv_scf=1e-7,
+    xc="PBE",
     nbands=18,
     unconverged_bands=2,
     npoints=100,
@@ -152,6 +153,7 @@ def full_dft_run(
             k_grid=k_grid,
             ecut=ecut,
             density_conv=density_conv_scf,
+            xc=xc,
         )
 
     if not skip_nscf:
