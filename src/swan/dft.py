@@ -1,4 +1,5 @@
 from gpaw import GPAW, PW, MixerSum
+from gpaw.xc.tb09 import TB09
 from wannierberri.symmetry.point_symmetry import PointGroup
 from irrep.spacegroup import SpaceGroup
 from wannierberri.grid.grid import determineNK
@@ -27,7 +28,7 @@ def compute_nscf_kmesh(atoms, NKFFT_=1, NK_=12, kill_axis=None):  # correct??
     return tuple(ret)
 
 
-def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_conv=1e-7, xc="PBE"):
+def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_conv=1e-7, xc="PBE", mbj_c=None):
     """
     Perform self-consistent field calculation for the given atoms.
 
@@ -41,13 +42,19 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
             raise ValueError("Either atoms or input_file must be provided.")
         atoms = standardize_cell(read(input_file))
 
+    if xc not in ("PBE", "TB09"):
+        raise ValueError(f"Unsupported XC potential: {xc}")
+    if mbj_c is not None and xc != "TB09":
+        raise ValueError("--mbj-c is only applicable to TB09")
+    xc_potential = TB09(c=mbj_c) if xc == "TB09" else "PBE"
+
     kx, ky, kz = k_grid
     if world.rank == 0:
         print(f"Using k-mesh: {kx}x{ky}x{kz}")
     grid = [kx, ky, kz]
     calc = GPAW(
         mode=PW(ecut),
-        xc=xc,
+        xc=xc_potential,
         kpts={"size": grid, "gamma": True},
         convergence={"density": density_conv},
         mixer=MixerSum(0.25, 8, 100),
@@ -58,7 +65,7 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
     if corrected_grid is not None:
         calc = GPAW(
             mode=PW(ecut),
-            xc=xc,
+            xc=xc_potential,
             kpts={"size": grid, "gamma": True},
             gpts=corrected_grid,
             convergence={"density": density_conv},
@@ -67,7 +74,9 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
             txt=f"{out_dir}/{seed}/{seed}-scf.txt",
         )
     atoms.calc = calc
-    atoms.get_potential_energy()
+    atoms.get_potential_energy()  # TB09 does not provide a physical total energy.
+    if xc == "TB09" and world.rank == 0:
+        print(f"TB09 c parameter: {xc_potential.c:.12g}", flush=True)
     calc.write(f"{out_dir}/{seed}/{seed}-scf.gpw", mode="all")
 
 
@@ -132,6 +141,7 @@ def full_dft_run(
     ecut=500.0,
     density_conv_scf=1e-7,
     xc="PBE",
+    mbj_c=None,
     nbands=18,
     unconverged_bands=2,
     npoints=100,
@@ -154,6 +164,7 @@ def full_dft_run(
             ecut=ecut,
             density_conv=density_conv_scf,
             xc=xc,
+            mbj_c=mbj_c,
         )
 
     if not skip_nscf:
