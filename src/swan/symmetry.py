@@ -997,7 +997,7 @@ def build(atoms, shells, cutoff=None, prefix="", symprec=1e-4, seed=0,
 # --------------------------------------------------------------------------
 
 @lru_cache(maxsize=None)
-def gpaw_to_wb(lmax=2, npts=400, seed=0, tol=1e-6):
+def gpaw_to_wb(lmax=3, npts=400, seed=0, tol=1e-6):
     """{l: S_l} with P_WB = P_GPAW @ S_l, S_l a SIGNED PERMUTATION.
 
     Both codes span the same space for each l, so Y_WB = Y_GPAW @ S. Evaluate
@@ -1238,7 +1238,7 @@ def projectability_from_gpaw(calc, window, spin=0, atol=0.25,
     return weight_fn
 
 
-def available_shells(calc, iatom, lmax=2):
+def available_shells(calc, iatom, lmax=3):
     """l values for which the GPAW setup of `iatom` carries a BOUND projector.
 
     Use as the CANDIDATE shell set when running `build` with
