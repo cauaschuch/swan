@@ -997,7 +997,7 @@ def build(atoms, shells, cutoff=None, prefix="", symprec=1e-4, seed=0,
 # --------------------------------------------------------------------------
 
 @lru_cache(maxsize=None)
-def gpaw_to_wb(lmax=3, npts=400, seed=0, tol=1e-6):
+def gpaw_to_wb(lmax=2, npts=400, seed=0, tol=1e-6):
     """{l: S_l} with P_WB = P_GPAW @ S_l, S_l a SIGNED PERMUTATION.
 
     Both codes span the same space for each l, so Y_WB = Y_GPAW @ S. Evaluate
@@ -1138,7 +1138,6 @@ def projectability_from_gpaw(calc, window, spin=0, atol=0.25,
         # explicitly.  Defaults to sphere because the AO path does not yet
         # support plane-wave wavefunctions.
         from .projectability import sphere_projectability as backend
-    S_wb = gpaw_to_wb()
     _cache = {}
 
     def _collect(iatom, shells_l):
@@ -1146,13 +1145,15 @@ def projectability_from_gpaw(calc, window, spin=0, atol=0.25,
         if key not in _cache:
             eps_kn, wk_k, V = backend.collect_projections(
                 calc, spin=spin, shells=shells_l, atom_indices=[iatom])
-            # GPAW m-order -> WB m-order (signed permutation, unit scale)
+            # Map only the requested l shells; preserve legacy spd behavior.
+            S_wb = gpaw_to_wb(lmax=max(shells_l))
             V = {k: v @ S_wb[k[1]] for k, v in V.items()}
             _cache[key] = (eps_kn, wk_k, V)
         return _cache[key]
 
     def weight_fn(iatom, shells, ops):
         shells_l = parse_shells(shells)
+        S_wb = gpaw_to_wb(lmax=max(shells_l))
         for l in shells_l:
             if l not in S_wb:
                 warnings.warn(f"no GPAW->WB m-ordering for l={l} (mapped up to "
