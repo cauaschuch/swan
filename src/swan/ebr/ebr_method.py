@@ -230,8 +230,12 @@ def EBR_method(in_dir, out_dir, seed, ecut, only_on_site=True, calc=None,
                per_size_window=True,
                alphabet='isotypic+hyb',
                block_dedupe='hybrid', k_values=(1.5,1.8),
-               prefer_plain_shell=False):
+               prefer_plain_shell=False, orbitals='spd'):
     """Uses an EBRsearcher to find symmetry adapted projections for a given system
+
+    orbitals : shell alphabet, e.g. 'spd' (default) or 'spdf'.  Each f shell
+        contributes seven real harmonics. Requires f-aware WannierBerri
+        projection and symmetry support in the installed dependency.
 
     alphabet : one of ALPHABETS.  See the module docstring.
         The '+hyb' modes put build_at's blocks in the SEARCH and skip the
@@ -259,6 +263,8 @@ def EBR_method(in_dir, out_dir, seed, ecut, only_on_site=True, calc=None,
     per_size_window : run one EBRsearcher per candidate SIZE, each with the
         outer window that size will actually be wannierised in.
     """
+    shells_l = parse_shells(orbitals)
+    orbital_names = [NAME_OF[l] for l in shells_l]
     if alphabet not in ALPHABETS:
         raise ValueError(f"alphabet must be one of {ALPHABETS}, got {alphabet!r}")
     if calc is None:
@@ -342,7 +348,6 @@ def EBR_method(in_dir, out_dir, seed, ecut, only_on_site=True, calc=None,
         print(p)
 
     # ---- ALPHABET ---------------------------------------------------------
-    shells_l = parse_shells(['s', 'p', 'd'])
     cell_t = (np.array(cell[:]), atomic_positions, numbers)
     site_of = []                    # site label per projection index
     seen_spans = []                 # (site, projector, is_hybrid, index)
@@ -352,15 +357,15 @@ def EBR_method(in_dir, out_dir, seed, ecut, only_on_site=True, calc=None,
     for p in selected_positions_str:
         # RADIAL family: whole shells, or their per-shell irrep blocks.
         if base == 'shells':
-            for l in ['s', 'p', 'd']:
+            for l in orbital_names:
                 _add_block(trial_projections, site_of, seen_spans,
                            Projection(position_sym=p, orbital=l,
                                       spacegroup=spacegroup),
                            p, shells_l, block_dedupe, verbose)
         else:                                   # 'isotypic'
             q_p = parse_position(p.split(',')) % 1.0
-            for name, dim in shell_component_blocks(cell_t, p, ['s', 'p', 'd']):
-                if name in ('s', 'p', 'd'):
+            for name, dim in shell_component_blocks(cell_t, p, orbital_names):
+                if name in orbital_names:
                     # a whole shell is FRAME INDEPENDENT: position_sym, no
                     # rotate_basis, every site of the orbit using the same
                     # global p_x/p_y/p_z.
@@ -379,7 +384,7 @@ def EBR_method(in_dir, out_dir, seed, ecut, only_on_site=True, calc=None,
         # inside a merged 4-dim d block).
         if with_hyb:
             pset, _ = build_at(atoms=calc.atoms, position=p.split(','),
-                               shells=['s', 'p', 'd'],
+                               shells=orbital_names,
                                spacegroup=spacegroup, label=f"WP_{p}_",
                                verbose=True, fallback="minimal_shell")
             for proj in pset.projections:
