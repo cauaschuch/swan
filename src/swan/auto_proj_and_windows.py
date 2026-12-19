@@ -25,6 +25,7 @@ def get_proj_set(
     maximize_fw=False,
     objective_wd=None,
     hybridize_on_site=False,
+    orbitals="spd",
     comm=serial_comm,
 ):
     if calc is None:
@@ -39,6 +40,7 @@ def get_proj_set(
         gap_thres=gap_thres,
         maximize_fw=maximize_fw,
         objective_wd=objective_wd,
+        orbitals=orbitals,
         comm=comm,
         #from_gpaw=WannierData.from_gpaw,
         #alpha=0.3,
@@ -113,6 +115,7 @@ def Zhang_projection_method(
     gap_thres=0.1,
     maximize_fw=False,
     objective_wd=None,
+    orbitals="spd",
     comm=serial_comm,
 ):
     """Placeholder for Zhang's projection method, which will be implemented in the future."""
@@ -125,7 +128,8 @@ def Zhang_projection_method(
         return np.trapezoid(dos[mask], energies[mask], dx=energies[1] - energies[0])
     print(f"dos_total HHH {integrate(dos_total, energies[0], energies[-1])}")
     tot = 0
-    for l in ["s", "p", "d"]:
+    from swan.symmetry import parse_shells, NAME_OF
+    for l in [NAME_OF[j] for j in parse_shells(orbitals)]:
         for iatom in range(len(calc.atoms)):
             e, dos = calc.get_orbital_ldos(a=iatom, angular=l, **dos_kwargs)
             tot += integrate(dos, energies[0], energies[-1])
@@ -136,7 +140,8 @@ def Zhang_projection_method(
     alpha_max = {l: 2 * l_num[l] + 1 for l in l_conversion.values()}  # 100% threshold
 
     Emin_0, Emax_0, pdos, candidates = initial_DOS_energy_scan(
-        calc=calc, out_dir=out_dir, in_dir=in_dir, seed=seed, dos_kwargs=dos_kwargs, gap_thres=gap_thres
+        calc=calc, out_dir=out_dir, in_dir=in_dir, seed=seed,
+        dos_kwargs=dos_kwargs, gap_thres=gap_thres, orbitals=orbitals
     )
     if objective_wd is not None:
         Emin_0, Emax_0 = objective_wd[0], max(objective_wd[1], Emax_0)  # override with user-defined window
@@ -249,6 +254,7 @@ def initial_DOS_energy_scan(
     seed=None,
     dos_kwargs={"spin": 0, "npts": 1001, "width": 0.05},
     gap_thres=0.1,
+    orbitals="spd",
     comm=serial_comm,
 ):
     if calc is None:
@@ -270,7 +276,24 @@ def initial_DOS_energy_scan(
     # identify candidates (all valence shells + first empty shells)
     candidates = []
 
-    candidates = [(iatom, (4, l)) for l in ["s", "p", "d"] for iatom, atom in enumerate(atoms)]
+    # Use the actual bound partial waves from the GPAW setup; an f shell
+    # is available only if the PAW dataset includes bound l=3 channels.
+    from swan.symmetry import parse_shells, NAME_OF
+    from swan.projectability.sphere_projectability import bound_channels
+    requested = parse_shells(orbitals)
+    candidates = []
+    for iatom in range(len(atoms)):
+        available = bound_channels(setups[iatom])
+        for l in requested:
+            channels = available.get(l, [])
+            if channels:
+                n, _ = channels[-1]
+                candidates.append((iatom, (n, NAME_OF[l])))
+    if not candidates:
+        raise ValueError(
+            f"No bound GPAW partial-wave channels for requested orbitals {orbitals!r}. "
+            "Check PAW datasets (especially whether l=3 is present for f)."
+        )
 
     # compute orbital PDOS for each candidate
     pdos = {}
