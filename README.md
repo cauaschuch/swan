@@ -64,3 +64,44 @@ A few successful examples can be seen in ```test```, where different materials a
 ## Limitations
 
 This is a work in progress, and it does not generalize well to all materials at the moment. It is also not fully optimized, being more slow than needed.
+
+
+## Optional f-orbital projections (experimental)
+
+The EBR projection search now accepts `--orbitals` with a subset of the real
+s/p/d/f shells. The default `spd` preserves the previous search; to include
+seven real f harmonics per site, use for example:
+
+```bash
+swan material.cif --alphabet shells --orbitals spdf --add-soc True
+# Or test f only, without EBR hybridisation:
+swan material.cif --alphabet shells --orbitals f
+```
+
+The switch also reaches the optional `--pdos`-based projection selector.
+That selector only examines angular-momentum channels present as *bound*
+partial waves in the selected GPAW PAW setups. A missing f channel therefore
+cannot be recovered by requesting `--orbitals spdf`: inspect the PAW setup,
+and use an appropriate dataset if f states are physically relevant.
+
+Note: the EBR alphabet applies shells to the selected Wyckoff sites; specifying
+`spdf` can dramatically expand the projection search. This is especially
+expensive with `shells+hyb` or `isotypic+hyb`. Start with `--alphabet shells`
+for a diagnostic run and check the candidate count, rank, energy windows,
+Wannier spreads, and band interpolation near the Fermi level.
+
+Run the f-convention checks with the *same* WannierBerri fork and GPAW build
+used for the full calculation:
+
+```bash
+python -m pytest -q test/test_f_orbitals.py
+```
+
+These checks verify shell dimensions, GPAW-to-WannierBerri real-harmonic
+mapping and real f-harmonic rotations; they do **not** establish successful
+material-specific f-band Wannierisation or SOC. Validate against GPAW bands
+(and against a direct spinor/SOC reference where appropriate). Post-SCF SOC is
+not the same as a fully self-consistent relativistic DFT calculation. The
+current shell selection distinguishes orbital angular momentum l, not multiple
+radial f channels (different n at the same site). f shells on empty Wyckoff
+positions are mathematically allowed but need physical scrutiny.
