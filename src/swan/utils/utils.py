@@ -455,6 +455,13 @@ def parse_args():
         help="Alphabet for EBR method (default: shells+hyb)",
     )
     parser.add_argument(
+        "--orbitals",
+        type=str.lower,
+        default=None,
+        dest="orbitals",
+        help="Atomic orbital shells for projection search: spd (default), spdf, or another subset of spdf. f contributes 7 orbitals per site.",
+    )
+    parser.add_argument(
         "--validate-n-max",
         type=int,
         default=None,
@@ -508,6 +515,12 @@ def parse_args():
              "Only valid with --xc TB09.",
     )
     args = parser.parse_args()
+    if args.orbitals is not None:
+        from swan.symmetry import parse_shells
+        try:
+            parse_shells(args.orbitals)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.mbj_c is not None and args.xc != "TB09":
         parser.error("--mbj-c requires --xc TB09")
     if args.mbj_c is not None and args.mbj_c <= 0:
