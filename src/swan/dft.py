@@ -1,5 +1,4 @@
 from gpaw import GPAW, PW, MixerSum
-from gpaw.xc.tb09 import TB09
 from wannierberri.symmetry.point_symmetry import PointGroup
 from irrep.spacegroup import SpaceGroup
 from wannierberri.grid.grid import determineNK
@@ -28,6 +27,27 @@ def compute_nscf_kmesh(atoms, NKFFT_=1, NK_=12, kill_axis=None):  # correct??
     return tuple(ret)
 
 
+def xc_specification(xc="PBE", mbj_c=None):
+    """Return a restart-safe GPAW XC specification.
+
+    GPAW serializes the XC parameter in .gpw restart files. Passing a
+    pre-constructed TB09 object can serialize its internal dictionary without
+    a 'name' key, causing KeyError('name') on GPAW restart.
+    """
+    if xc not in ("PBE", "TB09"):
+        raise ValueError(f"Unsupported XC potential: {xc}")
+    if mbj_c is not None and xc != "TB09":
+        raise ValueError("--mbj-c is only applicable to TB09")
+    if xc == "PBE":
+        return "PBE"
+    spec = {"name": "TB09"}
+    if mbj_c is not None:
+        if mbj_c <= 0:
+            raise ValueError("--mbj-c must be positive")
+        spec["c"] = float(mbj_c)
+    return spec
+
+
 def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_conv=1e-7, xc="PBE", mbj_c=None):
     """
     Perform self-consistent field calculation for the given atoms.
@@ -42,11 +62,7 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
             raise ValueError("Either atoms or input_file must be provided.")
         atoms = standardize_cell(read(input_file))
 
-    if xc not in ("PBE", "TB09"):
-        raise ValueError(f"Unsupported XC potential: {xc}")
-    if mbj_c is not None and xc != "TB09":
-        raise ValueError("--mbj-c is only applicable to TB09")
-    xc_potential = TB09(c=mbj_c) if xc == "TB09" else "PBE"
+    xc_potential = xc_specification(xc=xc, mbj_c=mbj_c)
 
     kx, ky, kz = k_grid
     if world.rank == 0:
@@ -76,7 +92,7 @@ def scf(seed, out_dir, k_grid,atoms=None, input_file=None, ecut=500, density_con
     atoms.calc = calc
     atoms.get_potential_energy()  # TB09 does not provide a physical total energy.
     if xc == "TB09" and world.rank == 0:
-        print(f"TB09 c parameter: {xc_potential.c:.12g}", flush=True)
+        print(f"TB09 c parameter: {calc.hamiltonian.xc.c:.12g}", flush=True)
     calc.write(f"{out_dir}/{seed}/{seed}-scf.gpw", mode="all")
 
 
